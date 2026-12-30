@@ -86,7 +86,7 @@ async function load(){
     const j=(await r.json()).filter(d=>d.location&&Number.isFinite(d.pm25)&&typeof d.time==='string');
     if(!j.length)throw Error('data kosong');
     data=j;
-    $('status').textContent=', Data per '+new Date().toLocaleTimeString('id-ID');
+    $('status').textContent='Data per '+new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:true})
     $('status').style.borderColor=COL.Baik;
   }catch(e){
     const old=data.length;
