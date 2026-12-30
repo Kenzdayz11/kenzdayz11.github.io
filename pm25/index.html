@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kualitas Udara PM2.5 Indonesia</title>
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
 :root{color-scheme:light;--ink:#17212b;--mute:#5d6b78;--line:#e3e8ed}
 *{box-sizing:border-box}
@@ -17,8 +19,7 @@ p{margin:4px 0;color:var(--mute)}
 .stats b{display:block;font-size:34px;font-weight:300}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px;font-size:13px}
 i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
-svg{width:100%;height:auto;border:1px solid var(--line)}
-circle{stroke:#fff;stroke-width:1.5;cursor:pointer}
+#map{height:420px;border:1px solid var(--line);isolation:isolate}
 input,select,button{font:inherit;padding:7px 10px;border:1px solid #c5ced6;border-radius:4px;background:#fff;margin:0 6px 8px 0}
 .wrap{overflow-x:auto}
 table{width:100%;border-collapse:collapse}
@@ -29,14 +30,14 @@ th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);white-spac
 <body>
 <main>
 <h1>Kualitas udara PM2.5 Indonesia</h1>
-<p>Satuan µg/m³.</p>
+<p>Sumber: BMKG. Satuan µg/m³.</p>
 <div id="status" role="status">Memuat data…</div>
 <button id="reload" style="margin-top:10px">Muat ulang</button>
 <div class="stats" id="stats"></div>
 <div class="legend" id="legend"></div>
 <h2>Sebaran stasiun</h2>
-<svg id="map" viewBox="0 0 960 380" role="img" aria-label="Sebaran stasiun menurut koordinat"></svg>
-<p id="pick">Ketuk titik untuk melihat detail</p>
+<div id="map" role="region" aria-label="Peta stasiun PM2.5"></div>
+<p id="pick">Ketuk titik untuk melihat detail. </p>
 <h2>Peringkat lokasi</h2>
 <input id="q" type="search" placeholder="Cari lokasi" aria-label="Cari lokasi">
 <select id="cat" aria-label="Filter kategori"><option value="">Semua kategori</option></select>
@@ -54,7 +55,13 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
 const num=n=>n.toLocaleString('id-ID',{maximumFractionDigits:1});
 const col=c=>COL[c]||'#8a949e';
 const when=t=>{const z={'+07:00':'WIB','+08:00':'WITA','+09:00':'WIT'}[t.slice(-6)]||'';return `${t.slice(8,10)}/${t.slice(5,7)} ${t.slice(11,16)} ${z}`};
-let data=[];
+let data=[],map,dots;
+if(window.L){
+  map=L.map('map',{scrollWheelZoom:false}).fitBounds([[-9,95],[6,120]]);
+  L.tileLayer('https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png',{subdomains:'abc',maxZoom:20,
+    attribution:'<a href="https://www.cyclosm.org">CyclOSM</a> | &copy; kontributor <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+  dots=L.layerGroup().addTo(map);
+}else $('map').textContent='Peta gagal dimuat. Periksa koneksi internet.';
 $('legend').innerHTML=Object.keys(COL).map((k,i)=>`<span><i style="background:${COL[k]}"></i>${k} (${RANGE[i]})</span>`).join('');
 Object.keys(COL).forEach(k=>$('cat').add(new Option(k,k)));
 function table(){
@@ -66,14 +73,12 @@ function render(){
   const s=[...data].sort((a,b)=>b.pm25-a.pm25),hi=s[0],lo=s[s.length-1];
   const stat=(v,l)=>`<div><b>${v}</b>${l}</div>`;
   $('stats').innerHTML=stat(num(s.reduce((t,d)=>t+d.pm25,0)/s.length),'Rata-rata µg/m³')+stat(num(hi.pm25),'Tertinggi: '+esc(hi.location))+stat(num(lo.pm25),'Terendah: '+esc(lo.location))+stat(`${s.filter(d=>d.category==='Baik').length}/${s.length}`,'Lokasi berkategori Baik');
-  const X=v=>(v-94)/48*960,Y=v=>(7-v)/19*380;
-  let g='';
-  for(let l=100;l<=140;l+=10)g+=`<path d="M${X(l)} 0V380" stroke="#e3e8ed"/><text x="${X(l)+4}" y="372" font-size="11" fill="#5d6b78">${l}°BT</text>`;
-  g+=`<path d="M0 ${Y(0)}H960" stroke="#c5ced6" stroke-dasharray="5"/><text x="880" y="${Y(0)-5}" font-size="11" fill="#5d6b78">Khatulistiwa</text>`;
-  $('map').innerHTML=g+data.map((d,i)=>`<circle data-i="${i}" cx="${X(d.lon)}" cy="${Y(d.lat)}" r="${6+Math.min(Math.sqrt(d.pm25),16)}" fill="${col(d.category)}" fill-opacity=".85"><title>${esc(d.location)}: ${num(d.pm25)}</title></circle>`).join('');
+  if(!map)return;
+  dots.clearLayers();
+  data.forEach(d=>L.circleMarker([d.lat,d.lon],{radius:6+Math.min(Math.sqrt(d.pm25),16),color:'#fff',weight:2,fillColor:col(d.category),fillOpacity:.9})
+    .bindPopup(`<b>${esc(d.location)}</b><br>${num(d.pm25)} µg/m³, ${esc(d.category)}<br>${when(d.time)}`).addTo(dots));
   table();
 }
-$('map').onclick=e=>{const d=data[e.target.dataset.i];if(d)$('pick').textContent=`${d.location}: ${num(d.pm25)} µg/m³, ${d.category}, ${when(d.time)}`};
 async function load(){
   try{
     const r=await fetch(API,{cache:'no-store',signal:AbortSignal.timeout(10000)});
