@@ -911,8 +911,8 @@
       setStatus("Memuat data sesar dan megathrust...");
 
       const results = await Promise.allSettled([
-        fetchGeoJSON("/sesar-indonesia/sesar.json", "Sesar"),
-        fetchGeoJSON("/sesar-indonesia/megathrust.json", "Megathrust")
+        fetchGeoJSON("/sesar-indonesia/geojson/sesar.json", "Sesar"),
+        fetchGeoJSON("/sesar-indonesia/geojson/megathrust.json", "Megathrust")
       ]);
 
       const overlays = {};
