@@ -1,0 +1,1090 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#ffffff">
+  <title>Peta Sesar &amp; Megathrust Indonesia - Know Your Risk!</title>
+
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  >
+
+<style>
+  * {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: "Segoe UI", sans-serif;
+  }
+
+  body {
+    overflow: hidden;
+  }
+
+  #map {
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    background: #e5e7eb;
+  }
+
+  /* ========================================
+     STATUS DATA
+  ======================================== */
+
+  .status {
+    position: absolute;
+    z-index: 1100;
+    top: 12px;
+    left: 60px;
+
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    max-width: calc(100% - 80px);
+    min-height: 36px;
+    padding: 9px 12px;
+
+    background: #fff;
+    color: #334155;
+    border-radius: 6px;
+    box-shadow: 0 2px 8px #0002;
+
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  .loading-icon {
+    display: block;
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    object-fit: contain;
+  }
+
+  .status span {
+    overflow-wrap: anywhere;
+  }
+
+  /* ========================================
+     SEARCH BAR
+  ======================================== */
+
+  .map-search {
+    position: absolute;
+    z-index: 1200;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+
+    width: 360px;
+    max-width: calc(100% - 140px);
+
+    font-family: "Segoe UI", sans-serif;
+  }
+
+  .search-form {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    width: 100%;
+    height: 42px;
+    padding: 0 5px 0 13px;
+
+    background: #fff;
+    color: #334155;
+    border-radius: 6px;
+    box-shadow: 0 2px 8px #0002;
+  }
+
+  .search-input {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+
+    border: 0;
+    outline: none;
+    border-radius: 0;
+
+    background: transparent;
+    color: #334155;
+
+    font-family: inherit;
+    font-size: 13px;
+  }
+
+  .search-input::placeholder {
+    color: #94a3b8;
+    opacity: 1;
+  }
+
+  .search-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 32px;
+
+    width: 32px;
+    height: 32px;
+    padding: 0;
+
+    border: 0;
+    border-radius: 4px;
+
+    background: transparent;
+    color: #475569;
+    cursor: pointer;
+
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .search-button:hover {
+    background: #f1f5f9;
+  }
+
+  .search-button:active {
+    background: #e2e8f0;
+  }
+
+  .search-button:focus-visible {
+    outline: 2px solid #94a3b8;
+    outline-offset: 1px;
+  }
+
+  .search-button svg {
+    display: block;
+    width: 19px;
+    height: 19px;
+  }
+
+  /* ========================================
+     HASIL PENCARIAN
+  ======================================== */
+
+  .search-results {
+    display: none;
+    width: 100%;
+    max-height: min(320px, 45dvh);
+    margin-top: 6px;
+    overflow-x: hidden;
+    overflow-y: auto;
+
+    background: #fff;
+    border-radius: 6px;
+    box-shadow: 0 2px 8px #0002;
+
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .search-results.visible {
+    display: block;
+  }
+
+  .search-result {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 13px;
+
+    border: 0;
+    border-bottom: 1px solid #f1f5f9;
+
+    background: #fff;
+    color: #334155;
+
+    text-align: left;
+    font-family: inherit;
+    font-size: 13px;
+
+    cursor: pointer;
+  }
+
+  .search-result:last-child {
+    border-bottom: 0;
+  }
+
+  .search-result:hover {
+    background: #f8fafc;
+  }
+
+  .search-result-name {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .search-result-type {
+    color: #64748b;
+    font-size: 11px;
+  }
+
+  .search-empty {
+    padding: 12px 13px;
+    color: #64748b;
+    font-size: 12px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  /* ========================================
+     KONTROL LAYER
+  ======================================== */
+
+  .leaflet-control-layers {
+    border: 0 !important;
+    border-radius: 8px !important;
+    box-shadow: 0 2px 10px #0002 !important;
+    font-family: "Segoe UI", sans-serif;
+    font-size: 13px;
+  }
+
+  .leaflet-control-layers-toggle {
+    width: 40px !important;
+    height: 40px !important;
+    background-size: 22px 22px !important;
+  }
+
+  .leaflet-control-layers-expanded {
+    max-width: calc(100vw - 30px);
+    padding: 10px 12px;
+    background: #fff;
+  }
+
+  .leaflet-control-layers label {
+    margin: 6px 0;
+    cursor: pointer;
+  }
+
+  .leaflet-control-layers-separator {
+    margin: 8px 0;
+  }
+
+  /* ========================================
+     LEGENDA
+  ======================================== */
+
+  .legend {
+    padding: 10px 12px;
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 2px 10px #0002;
+    line-height: 24px;
+    font-size: 12px;
+  }
+
+  .legend-title {
+    margin-bottom: 3px;
+    font-weight: 600;
+  }
+
+  .legend-line {
+    display: inline-block;
+    width: 24px;
+    margin-right: 7px;
+    border-top: 4px solid #ff9900;
+    vertical-align: middle;
+  }
+
+  .legend-area {
+    display: inline-block;
+    width: 20px;
+    height: 12px;
+    margin-right: 7px;
+    border: 2px solid #dc2626;
+    background: #ef444455;
+    vertical-align: middle;
+  }
+
+  /* ========================================
+     POPUP
+  ======================================== */
+
+  .popup-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: "Segoe UI", sans-serif;
+    font-size: 12px;
+  }
+
+  .popup-table td {
+    padding: 5px;
+    border-bottom: 1px solid #e5e7eb;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .popup-table td:first-child {
+    min-width: 95px;
+    color: #475569;
+    font-weight: 600;
+  }
+
+  .leaflet-popup-content {
+    width: auto;
+    min-width: 210px;
+    max-width: min(330px, calc(100vw - 80px));
+    overflow-wrap: anywhere;
+  }
+
+  .leaflet-popup-content h3 {
+    font-size: 15px;
+  }
+
+  /* ========================================
+     TABLET
+  ======================================== */
+
+  @media (min-width: 601px) and (max-width: 900px) {
+    .map-search {
+      width: 320px;
+      max-width: calc(100% - 130px);
+    }
+  }
+
+  /* ========================================
+     MOBILE
+  ======================================== */
+
+  @media (max-width: 600px) {
+    .status {
+      top: 10px;
+      left: 50px;
+
+      max-width: calc(100% - 65px);
+      min-height: 34px;
+      padding: 8px 10px;
+
+      font-size: 12px;
+    }
+
+    .loading-icon {
+      width: 16px;
+      height: 16px;
+      flex-basis: 16px;
+    }
+
+.map-search {
+  top: 47px;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+
+  width: 300px;
+  max-width: calc(100vw - 32px);
+}
+
+    .search-form {
+      width: 100%;
+      min-width: 0;
+      height: 42px;
+      padding: 0 5px 0 12px;
+    }
+
+    .search-input {
+      flex: 1 1 0;
+      min-width: 0;
+      width: 0;
+      font-size: 14px;
+    }
+
+    .search-button {
+      flex: 0 0 34px;
+      width: 34px;
+      height: 34px;
+    }
+
+    .search-button svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    .search-results {
+      max-height: 40dvh;
+    }
+
+    .search-result {
+      padding: 11px 12px;
+      font-size: 13px;
+    }
+
+    .legend {
+      padding: 7px 9px;
+      font-size: 11px;
+      line-height: 21px;
+    }
+
+    .legend-line {
+      width: 20px;
+    }
+
+    .legend-area {
+      width: 17px;
+      height: 10px;
+    }
+
+    .leaflet-control-scale {
+      font-size: 10px;
+    }
+
+    .leaflet-popup-content {
+      min-width: 190px;
+      max-width: calc(100vw - 80px);
+      margin: 12px;
+    }
+
+    .popup-table {
+      font-size: 11px;
+    }
+
+    .popup-table td {
+      padding: 5px 4px;
+    }
+
+    .popup-table td:first-child {
+      min-width: 80px;
+    }
+  }
+
+  /* ========================================
+     HP SANGAT KECIL
+  ======================================== */
+
+  @media (max-width: 360px) {
+    .map-search {
+      width: 240px;
+      max-width: calc(100vw - 32px);
+    }
+
+    .search-form {
+      height: 40px;
+    }
+
+    .search-input {
+      font-size: 12px;
+    }
+
+    .status {
+      left: 48px;
+      max-width: calc(100% - 58px);
+      padding: 7px 8px;
+      font-size: 11px;
+    }
+
+    .legend {
+      padding: 6px 8px;
+      font-size: 10px;
+    }
+  }
+  .leaflet-top.leaflet-left .leaflet-control-layers {
+  margin-top: 20px;
+}
+</style>
+</head>
+
+<body>
+  <div id="map"></div>
+
+  <!-- SEARCH BAR -->
+  <div class="map-search">
+    <form id="searchForm" class="search-form" role="search">
+      <input
+        id="searchInput"
+        class="search-input"
+        type="search"
+        placeholder="Cari sesar atau megathrust..."
+        autocomplete="off"
+        aria-label="Cari sesar atau megathrust"
+        aria-controls="searchResults"
+      >
+
+      <button
+        class="search-button"
+        type="submit"
+        aria-label="Cari"
+        title="Cari"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20 20-4-4"></path>
+        </svg>
+      </button>
+    </form>
+
+    <div
+      id="searchResults"
+      class="search-results"
+      role="listbox"
+      aria-label="Hasil pencarian"
+    ></div>
+  </div>
+
+  <!-- STATUS: GIF SELALU TAMPIL -->
+  <div id="status" class="status">
+    <img
+      src="/sesar-indonesia/img/fancybox-loading.gif"
+      alt=""
+      class="loading-icon"
+    >
+    <span>@ Reloading...</span>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    // =========================================
+    // KONFIGURASI PETA
+    // =========================================
+
+    const map = L.map("map", {
+      center: [-2.5, 118],
+      zoom: 5,
+      minZoom: 3,
+      maxZoom: 18,
+      zoomControl: true
+    });
+
+    L.tileLayer(
+      "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+      {
+        maxZoom: 20,
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright">' +
+          'OpenStreetMap</a> contributors'
+      }
+    ).addTo(map);
+
+    // =========================================
+    // STATUS DATA
+    // GIF FANCYBOX TIDAK PERNAH DIHAPUS
+    // =========================================
+
+    const statusEl = document.getElementById("status");
+    let statusTimeout;
+
+    function setStatus(message) {
+      clearTimeout(statusTimeout);
+
+      // Hanya perbarui teks.
+      // Elemen GIF tetap berada di sebelah kiri.
+      let text = statusEl.querySelector("span");
+
+      if (!text) {
+        text = document.createElement("span");
+        statusEl.appendChild(text);
+      }
+
+      text.textContent = message;
+      statusEl.style.display = "flex";
+    }
+
+    function hideStatusAfter(ms = 4000) {
+      clearTimeout(statusTimeout);
+
+      statusTimeout = setTimeout(() => {
+        statusEl.style.display = "none";
+      }, ms);
+    }
+
+    // =========================================
+    // UTILITAS
+    // =========================================
+
+    function escapeHTML(value) {
+      return String(value ?? "-").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      })[char]);
+    }
+
+    function createPopup(feature, title, color) {
+      const props = feature.properties || {};
+
+      const rows = Object.entries(props)
+        .filter(([, value]) =>
+          value !== null &&
+          value !== undefined &&
+          value !== ""
+        )
+        .map(([key, value]) => `
+          <tr>
+            <td>${escapeHTML(key)}</td>
+            <td>${escapeHTML(value)}</td>
+          </tr>
+        `)
+        .join("");
+
+      return `
+        <div>
+          <h3 style="color:${color};margin:0 0 10px">
+            ${escapeHTML(title)}
+          </h3>
+          <table class="popup-table">${rows}</table>
+        </div>
+      `;
+    }
+
+    async function fetchGeoJSON(url, label) {
+      const response = await fetch(url);
+
+      if (!response.ok) {
+        throw new Error(`${label}: HTTP ${response.status}`);
+      }
+
+      const data = await response.json();
+
+      if (
+        data.type !== "FeatureCollection" ||
+        !Array.isArray(data.features)
+      ) {
+        throw new Error(`${label}: GeoJSON tidak valid`);
+      }
+
+      return data;
+    }
+
+    // =========================================
+    // STYLE LAYER
+    // =========================================
+
+    const sesarStyle = {
+      color: "#ff9900",
+      weight: 2.5,
+      opacity: 0.9,
+      lineCap: "round",
+      lineJoin: "round"
+    };
+
+    const megathrustStyle = {
+      color: "#dc2626",
+      weight: 2,
+      opacity: 0.95,
+      fillColor: "#ef4444",
+      fillOpacity: 0.22
+    };
+
+    // =========================================
+    // SEARCH
+    // =========================================
+
+    const searchForm = document.getElementById("searchForm");
+    const searchInput = document.getElementById("searchInput");
+    const searchResults = document.getElementById("searchResults");
+
+    const searchableFeatures = [];
+
+    function getFeatureName(feature, type) {
+      const props = feature.properties || {};
+
+      const keys = [
+        "Segment",
+        "Segmen",
+        "Nama",
+        "name",
+        "Name",
+        "Struktur",
+        "struktur",
+        "segment",
+        "segmen"
+      ];
+
+      for (const key of keys) {
+        const value = props[key];
+
+        if (
+          value !== null &&
+          value !== undefined &&
+          String(value).trim() !== ""
+        ) {
+          return String(value).trim();
+        }
+      }
+
+      return type;
+    }
+
+    function addSearchableFeature(feature, layer, type) {
+      searchableFeatures.push({
+        feature,
+        layer,
+        type,
+        name: getFeatureName(feature, type)
+      });
+    }
+
+    function findFeatures(query) {
+      const normalizedQuery = query.trim().toLocaleLowerCase("id-ID");
+
+      if (!normalizedQuery) {
+        return [];
+      }
+
+      return searchableFeatures
+        .map(item => {
+          const props = item.feature.properties || {};
+
+          const searchableText = [
+            item.name,
+            item.type,
+            ...Object.entries(props).flatMap(([key, value]) => [
+              key,
+              value == null ? "" : String(value)
+            ])
+          ].join(" ").toLocaleLowerCase("id-ID");
+
+          const normalizedName =
+            item.name.toLocaleLowerCase("id-ID");
+
+          let score;
+
+          if (normalizedName === normalizedQuery) {
+            score = 3;
+          } else if (normalizedName.startsWith(normalizedQuery)) {
+            score = 2;
+          } else if (normalizedName.includes(normalizedQuery)) {
+            score = 1;
+          } else if (searchableText.includes(normalizedQuery)) {
+            score = 0;
+          } else {
+            return null;
+          }
+
+          return { ...item, score };
+        })
+        .filter(Boolean)
+        .sort((a, b) => b.score - a.score);
+    }
+
+    function showSearchResults(items, query) {
+      searchResults.replaceChildren();
+
+      if (!query) {
+        searchResults.classList.remove("visible");
+        return;
+      }
+
+      searchResults.classList.add("visible");
+
+      if (items.length === 0) {
+        const empty = document.createElement("div");
+
+        empty.className = "search-empty";
+        empty.textContent =
+          "Tidak ada sesar atau megathrust yang cocok.";
+
+        searchResults.appendChild(empty);
+        return;
+      }
+
+      items.slice(0, 8).forEach(item => {
+        const button = document.createElement("button");
+
+        button.type = "button";
+        button.className = "search-result";
+        button.setAttribute("role", "option");
+
+        const name = document.createElement("span");
+        name.className = "search-result-name";
+        name.textContent = item.name;
+
+        const type = document.createElement("span");
+        type.className = "search-result-type";
+        type.textContent = item.type;
+
+        button.append(name, type);
+
+        button.addEventListener("click", () => {
+          focusFeature(item);
+        });
+
+        searchResults.appendChild(button);
+      });
+
+      if (items.length > 8) {
+        const more = document.createElement("div");
+
+        more.className = "search-empty";
+        more.textContent =
+          `Menampilkan 8 dari ${items.length} hasil. Perjelas pencarian.`;
+
+        searchResults.appendChild(more);
+      }
+    }
+
+    function focusFeature(item) {
+      searchResults.classList.remove("visible");
+
+      const layer = item.layer;
+
+      if (typeof layer.getBounds === "function") {
+        const bounds = layer.getBounds();
+
+        if (bounds.isValid()) {
+          map.fitBounds(bounds, {
+            padding: [40, 40],
+            maxZoom: 10,
+            animate: true
+          });
+        }
+      } else if (typeof layer.getLatLng === "function") {
+        map.setView(layer.getLatLng(), 10, {
+          animate: true
+        });
+      }
+
+      layer.openPopup();
+    }
+
+    searchInput.addEventListener("input", () => {
+      const query = searchInput.value.trim();
+
+      if (!query) {
+        showSearchResults([], "");
+        return;
+      }
+
+      showSearchResults(findFeatures(query), query);
+    });
+
+    searchForm.addEventListener("submit", event => {
+      event.preventDefault();
+
+      const query = searchInput.value.trim();
+
+      if (!query) {
+        searchInput.focus();
+        return;
+      }
+
+      const matches = findFeatures(query);
+
+      showSearchResults(matches, query);
+
+      if (matches.length > 0) {
+        focusFeature(matches[0]);
+      }
+    });
+
+    document.addEventListener("click", event => {
+      if (!event.target.closest(".map-search")) {
+        searchResults.classList.remove("visible");
+      }
+    });
+
+    L.DomEvent.disableClickPropagation(
+      document.querySelector(".map-search")
+    );
+
+    // =========================================
+    // MEMUAT DATA GEOJSON
+    // =========================================
+
+    async function initMap() {
+      setStatus("Memuat data sesar dan megathrust...");
+
+      const results = await Promise.allSettled([
+        fetchGeoJSON("/sesar-indonesia/sesar.json", "Sesar"),
+        fetchGeoJSON("/sesar-indonesia/megathrust.json", "Megathrust")
+      ]);
+
+      const overlays = {};
+      let totalFeatures = 0;
+      let loadedCount = 0;
+
+      // -----------------------------------------
+      // SESAR
+      // -----------------------------------------
+
+      if (results[0].status === "fulfilled") {
+        const data = results[0].value;
+
+        const sesarLayer = L.geoJSON(data, {
+          style: () => ({ ...sesarStyle }),
+
+          onEachFeature(feature, layer) {
+            const name = getFeatureName(feature, "Sesar");
+
+            layer.bindPopup(
+              createPopup(feature, name, "#ea580c")
+            );
+
+            layer.bindTooltip(
+              escapeHTML(name),
+              { sticky: true }
+            );
+
+            addSearchableFeature(feature, layer, "Sesar");
+          }
+        });
+
+        sesarLayer.addTo(map);
+        overlays["Sesar"] = sesarLayer;
+
+        totalFeatures += data.features.length;
+        loadedCount++;
+      } else {
+        console.error(
+          "Gagal memuat sesar:",
+          results[0].reason
+        );
+      }
+
+      // -----------------------------------------
+      // MEGATHRUST
+      // -----------------------------------------
+
+      if (results[1].status === "fulfilled") {
+        const data = results[1].value;
+
+        const megathrustLayer = L.geoJSON(data, {
+          style: () => ({ ...megathrustStyle }),
+
+          onEachFeature(feature, layer) {
+            const name = getFeatureName(feature, "Megathrust");
+
+            layer.bindPopup(
+              createPopup(feature, name, "#dc2626")
+            );
+
+            layer.bindTooltip(
+              escapeHTML(name),
+              { sticky: true }
+            );
+
+            addSearchableFeature(feature, layer, "Megathrust");
+          }
+        });
+
+        megathrustLayer.addTo(map);
+        overlays["Megathrust"] = megathrustLayer;
+
+        totalFeatures += data.features.length;
+        loadedCount++;
+      } else {
+        console.error(
+          "Gagal memuat megathrust:",
+          results[1].reason
+        );
+      }
+
+      // -----------------------------------------
+      // KONTROL LAYER
+      // -----------------------------------------
+
+      if (Object.keys(overlays).length > 0) {
+        L.control.layers(
+          null,
+          overlays,
+          {
+            collapsed: true,
+            position: "topleft"
+          }
+        ).addTo(map);
+      }
+
+      // -----------------------------------------
+      // LEGENDA
+      // -----------------------------------------
+
+      const legend = L.control({
+        position: "bottomleft"
+      });
+
+      legend.onAdd = function () {
+        const div = L.DomUtil.create("div", "legend");
+
+        div.innerHTML = `
+          <div class="legend-title">Legenda</div>
+          <div>
+            <span class="legend-line"></span>
+            Sesar
+          </div>
+          <div>
+            <span class="legend-area"></span>
+            Megathrust
+          </div>
+        `;
+
+        L.DomEvent.disableClickPropagation(div);
+
+        return div;
+      };
+
+      legend.addTo(map);
+      L.control.scale({ imperial: false }).addTo(map);
+
+      // -----------------------------------------
+      // STATUS AKHIR
+      // GIF TETAP ADA DI SEBELAH KIRI TEKS
+      // -----------------------------------------
+
+      if (loadedCount === 2) {
+        setStatus(
+          `Data loaded successfully - ${totalFeatures} features`
+        );
+      } else if (loadedCount === 1) {
+        setStatus(
+          `Some data was loaded successfully - ${totalFeatures} features`
+        );
+      } else {
+        setStatus(
+          "Data failed to load. Check the JSON and server."
+        );
+
+        hideStatusAfter(5000);
+        return;
+      }
+
+      hideStatusAfter(4000);
+    }
+
+    // =========================================
+    // INISIALISASI
+    // =========================================
+
+    initMap().catch(error => {
+      console.error(
+        "Gagal menginisialisasi peta:",
+        error
+      );
+
+      setStatus(
+        "Gagal memuat peta. Periksa koneksi dan data JSON."
+      );
+
+      hideStatusAfter(10000);
+    });
+  </script>
+  
+  <script src="/sesar-indonesia/lokasi-terdekat.js"></script>
+  
+</body>
+</html>
