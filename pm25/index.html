@@ -59,15 +59,15 @@ let data=[],map,dots;
 if(window.L){
   map=L.map('map',{scrollWheelZoom:false}).fitBounds([[-9,95],[6,120]]);
   L.tileLayer('https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png',{subdomains:'abc',maxZoom:20,
-    attribution:'<a href="https://www.cyclosm.org">CyclOSM</a> | &copy; kontributor <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+    attribution: '<a href="https://github.com/cyclosm/cyclosm-cartocss-style/releases" title="CyclOSM - Open Bicycle render">CyclOSM</a> | Map data: &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
   dots=L.layerGroup().addTo(map);
-}else $('map').textContent='Peta gagal dimuat. Periksa koneksi internet.';
+}else $('map').textContent='CyclOSM gagal dimuat. .';
 $('legend').innerHTML=Object.keys(COL).map((k,i)=>`<span><i style="background:${COL[k]}"></i>${k} (${RANGE[i]})</span>`).join('');
 Object.keys(COL).forEach(k=>$('cat').add(new Option(k,k)));
 function table(){
   const q=$('q').value.toLowerCase(),c=$('cat').value,max=Math.max(...data.map(d=>d.pm25),1);
   const list=data.filter(d=>d.location.toLowerCase().includes(q)&&(!c||d.category===c)).sort((a,b)=>b.pm25-a.pm25);
-  $('rows').innerHTML=list.map(d=>`<tr><td>${esc(d.location)}</td><td><b>${num(d.pm25)}</b></td><td><div class="bar" style="width:${d.pm25/max*100}%;background:${col(d.category)}"></div></td><td><i style="background:${col(d.category)}"></i>${esc(d.category)}</td><td>${when(d.time)}</td></tr>`).join('')||'<tr><td colspan="5">Tidak ada lokasi yang cocok. Ubah pencarian atau filter.</td></tr>';
+  $('rows').innerHTML=list.map(d=>`<tr><td>${esc(d.location)}</td><td><b>${num(d.pm25)}</b></td><td><div class="bar" style="width:${d.pm25/max*100}%;background:${col(d.category)}"></div></td><td><i style="background:${col(d.category)}"></i>${esc(d.category)}</td><td>${when(d.time)}</td></tr>`).join('')||'<tr><td colspan="5">Lokasi dengan kategori tersebut tidak ditemukan.</td></tr>';
 }
 function render(){
   const s=[...data].sort((a,b)=>b.pm25-a.pm25),hi=s[0],lo=s[s.length-1];
@@ -86,7 +86,7 @@ async function load(){
     const j=(await r.json()).filter(d=>d.location&&Number.isFinite(d.pm25)&&typeof d.time==='string');
     if(!j.length)throw Error('data kosong');
     data=j;
-    $('status').textContent='Data langsung dari API, diambil '+new Date().toLocaleTimeString('id-ID');
+    $('status').textContent=', Data per '+new Date().toLocaleTimeString('id-ID');
     $('status').style.borderColor=COL.Baik;
   }catch(e){
     const old=data.length;
