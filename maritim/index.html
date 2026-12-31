@@ -12,48 +12,60 @@
 html,body,#map{height:100%}
 body,#map,input,button{font-family:"Segoe UI",system-ui,sans-serif;color:var(--ink)}
 .box{position:absolute;z-index:1000;background:#fff;border:1px solid var(--line);box-shadow:0 6px 24px #102a4322}
-#cari{top:14px;left:50%;transform:translateX(-50%);width:min(460px,calc(100% - 24px));border-radius:14px}
-#q{width:100%;border:0;background:none;padding:14px 18px;font-size:16px;border-radius:14px}
+#cari{top:14px;left:50%;transform:translateX(-50%);width:min(460px,calc(100% - 24px));border-radius:26px;overflow:hidden;transition:left .35s}
+.baris{display:flex;align-items:center;gap:10px;padding:0 18px}
+.baris svg{flex:none;stroke:var(--sea)}
+#q{width:100%;border:0;outline:0;background:none;padding:14px 0;font-size:16px}
+#cari:focus-within{border-color:var(--sea)}
 #hasil{max-height:50vh;overflow:auto}
 #hasil button{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:#fff;padding:9px 18px;cursor:pointer}
 #hasil button:hover,#hasil button.on{background:#e8f3fc}
 small{display:block;color:var(--mute);font-size:12px}
-#panel{top:84px;right:12px;bottom:28px;width:340px;border-radius:14px;overflow:auto;padding:16px}
-#panel[hidden]{display:none}
-#tutup{float:right;border:0;background:none;font-size:22px;cursor:pointer}
-h2{font-size:18px;line-height:1.3}
-.kini{margin:14px 0;font-size:14px;line-height:1.7}
-.kini b.big{display:block;font-size:30px;font-weight:600}
-.slot{display:grid;grid-template-columns:52px 1fr auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+#panel{top:0;left:0;bottom:0;width:360px;border-width:0 1px 0 0;overflow:auto;transform:translateX(-105%);visibility:hidden;transition:transform .4s cubic-bezier(.2,.8,.2,1),visibility .4s}
+.buka #panel{transform:none;visibility:visible}
+#tutup{position:absolute;top:10px;right:12px;border:0;background:#fff9;border-radius:50%;width:32px;height:32px;font-size:20px;cursor:pointer}
+.kepala{padding:22px 52px 18px 18px;transition:background .3s}
+h2{font-size:19px;line-height:1.3}
+.badan{padding:16px 18px 28px}
+.cuaca{font-size:28px;font-weight:600}
+.kisi{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+.kisi div{background:#f4f7fa;border-radius:10px;padding:10px;font-weight:600;font-size:15px}
+.slot{display:grid;grid-template-columns:46px 1fr 84px;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:13px;animation:masuk .35s both}
+@keyframes masuk{from{opacity:0;transform:translateX(-14px)}}
 .hari{margin-top:14px;font-weight:600;font-size:14px}
-.ombak{padding:3px 8px;border-radius:6px;font-size:12px;text-align:center}
-@media(max-width:640px){#panel{left:8px;right:8px;width:auto;top:auto;height:52%;bottom:24px}}
+.ombak{display:inline-block;padding:4px 8px;border-radius:6px;font-size:12px;text-align:center}
+#legenda{right:12px;bottom:28px;border-radius:12px;padding:10px 14px;font-size:12px}
+#legenda i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}
+@media(min-width:641px){.buka #cari{left:calc(50% + 180px);width:min(460px,calc(100% - 384px))}}
+@media(max-width:640px){#panel{top:auto;right:0;width:auto;height:58%;border-width:1px 0 0;transform:translateY(105%)}#legenda{bottom:24px;font-size:11px;padding:6px 10px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <div id="map"></div>
 <div class="box" id="cari">
-  <input id="q" type="search" placeholder="Cari perairan, provinsi, atau kode" autocomplete="off" aria-label="Cari perairan">
+  <div class="baris"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+  <input id="q" type="search" placeholder="Cari perairan, provinsi, atau kode" autocomplete="off" aria-label="Cari perairan"></div>
   <div id="hasil"></div>
 </div>
-<aside class="box" id="panel" hidden><button id="tutup" aria-label="Tutup">×</button><div id="isi"></div></aside>
+<aside class="box" id="panel"><button id="tutup" aria-label="Tutup">×</button><div id="isi"></div></aside>
+<div class="box" id="legenda"></div>
 
 <script>
 const API = 'https://www.bmkg.go.id/publik/maritim';
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '-').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const WARNA = {Tenang:'#d6ecff',Rendah:'#c9f0d2',Sedang:'#fff0a8',Tinggi:'#ffc58a','Sangat Tinggi':'#ff9d8f',Ekstrem:'#e9a6e0','Sangat Ekstrem':'#c7a4f0'};
-const BIASA = {color:'#0a6ebd',weight:1,fillOpacity:.08};
-const PILIH = {color:'#d9480f',weight:2.5,fillOpacity:.25};
-
+const WARNA = {Tenang:'#7cc4fa',Rendah:'#4cc46a',Sedang:'#f7d51d','Tinggi':'#fb923c','Sangat Tinggi':'#ef4444',Ekstrem:'#c026d3','Sangat Ekstrem':'#6b21a8'};
+const KOSONG = '#a7b4c0';
 const map = L.map('map', {zoomControl:false}).setView([-2.5, 118], 5);
-L.control.zoom({position:'bottomleft'}).addTo(map);
+L.control.zoom({position:'topright'}).addTo(map);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom:18,
   attribution:'© OpenStreetMap | Data: BMKG (Badan Meteorologi, Klimatologi, dan Geofisika)'
 }).addTo(map);
 
-let daftar = [], layer = {}, aktif, terpilih, cocok = [], sorot = 0;
+let daftar = [], layer = {}, aktif, terpilih, cocok = [], sorot = 0, terakhir = 0;
+const cache = {}, proses = {}, gagal = {};
 
 async function ambil(url){
   const r = await fetch(url);
@@ -61,71 +73,138 @@ async function ambil(url){
   return r.json();
 }
 
+// Prakiraan disimpan 1 jam; permintaan yang sama tidak diulang
+function prakiraan(kode){
+  const c = cache[kode];
+  if (c && Date.now() - c.t < 36e5) return Promise.resolve(c.d);
+  if (!proses[kode]) {
+    terakhir = Date.now();
+    proses[kode] = ambil(API + '/' + encodeURIComponent(kode))
+      .then(d => { cache[kode] = {t:Date.now(), d}; warnai(kode); legenda(); return d; })
+      .finally(() => delete proses[kode]);
+  }
+  return proses[kode];
+}
+
+const waktu = s => Date.parse(s.utc_datetime + 'Z');
+function sekarang(d){
+  const f = d.forecast || [];
+  return f.filter(s => waktu(s) <= Date.now()).pop() || f[0];
+}
+
+function gaya(kode){
+  const k = cache[kode] && sekarang(cache[kode].d);
+  const warna = (k && WARNA[k.wave_cat]) || KOSONG;
+  const pilih = kode === terpilih;
+  return {fillColor:warna, fillOpacity:pilih ? .8 : k ? .55 : .15, color:pilih ? '#102a43' : '#fff', weight:pilih ? 3 : 1};
+}
+const warnai = kode => layer[kode]?.setStyle(gaya(kode));
+
+function legenda(){
+  const semua = Object.keys(layer), n = semua.filter(k => cache[k]).length;
+  $('legenda').innerHTML = '<b>Tinggi gelombang</b>' +
+    Object.entries(WARNA).map(([nama,w]) => `<div><i style="background:${w}"></i>${nama}</div>`).join('') +
+    `<div><i style="background:${KOSONG}"></i>Belum ada data</div>` +
+    (n < semua.length ? `<small>Memuat ${n} dari ${semua.length} wilayah</small>` : '');
+}
+
+// Antrean sekitar 54 permintaan per menit (batas BMKG 60), yang terlihat di layar didahulukan
+let beruntun = 0;
+async function antre(){
+  let jeda = 1100 - (Date.now() - terakhir);
+  if (jeda <= 0) {
+    const sisa = Object.keys(layer).filter(k => !proses[k] && (gagal[k] || 0) < 3 && (!cache[k] || Date.now() - cache[k].t >= 36e5));
+    const kode = sisa.find(k => map.getBounds().intersects(layer[k].getBounds())) || sisa[0];
+    jeda = 1100;
+    if (kode) {
+      try { await prakiraan(kode); beruntun = 0; }
+      catch { gagal[kode] = (gagal[kode] || 0) + 1; if (++beruntun >= 3) jeda = 60000; }
+    }
+  }
+  setTimeout(antre, Math.max(jeda, 100));
+}
+
 ambil(API).then(d => { daftar = d; if ($('q').value) saring(); })
   .catch(e => $('hasil').innerHTML = `<small style="padding:12px 18px">Daftar perairan gagal dimuat (${esc(e.message)}). Muat ulang halaman.</small>`);
 
 ambil(API + '/perairan.geojson').then(g => {
   L.geoJSON(g, {
-    style: BIASA,
+    style: f => gaya(f.properties.code),
     onEachFeature(f, l){
-      layer[f.properties.code] = l;
-      l.bindTooltip(esc(f.properties.name), {sticky:true});
+      const kode = f.properties.code;
+      layer[kode] = l;
+      l.bindTooltip(() => {
+        const k = cache[kode] && sekarang(cache[kode].d);
+        return esc(f.properties.name) + (k ? `<br>${esc(k.wave_cat)}, ${esc(k.wave_height)} m` : '');
+      }, {sticky:true});
       l.on('click', () => pilih(f.properties));
     }
   }).addTo(map);
   if (terpilih) tandai(terpilih);
+  legenda();
+  antre();
 }).catch(e => alert('Wilayah perairan gagal dimuat: ' + e.message));
 
+// Perbarui warna mengikuti jam prakiraan
+setInterval(() => Object.keys(cache).forEach(warnai), 60000);
+
 function tandai(kode){
-  if (aktif) aktif.setStyle(BIASA);
-  aktif = layer[kode];
-  if (!aktif) return;
-  aktif.setStyle(PILIH).bringToFront();
-  map.fitBounds(aktif.getBounds(), {maxZoom:9, padding:[60,60]});
+  const lama = aktif;
+  aktif = kode;
+  if (lama) warnai(lama);
+  const l = layer[kode];
+  if (!l) return;
+  warnai(kode);
+  l.bringToFront();
+  const hp = innerWidth <= 640;
+  map.flyToBounds(l.getBounds(), {maxZoom:9, duration:.8,
+    paddingTopLeft: hp ? [20,80] : [390,90], paddingBottomRight: hp ? [20, innerHeight * .6] : [40,40]});
 }
+
+const kepala = (p, warna) => `<div class="kepala" style="background:${warna}55"><h2>${esc(p.name)}</h2><small>${esc(p.province)}, kode ${esc(p.code)}</small></div>`;
 
 async function pilih(p){
   terpilih = p.code;
+  document.body.classList.add('buka');
   tandai(p.code);
   $('hasil').innerHTML = '';
-  $('panel').hidden = false;
-  const judul = `<h2>${esc(p.name)}</h2><small>${esc(p.province)}, kode ${esc(p.code)}</small>`;
-  $('isi').innerHTML = judul + '<p class="kini">Memuat prakiraan…</p>';
+  $('isi').innerHTML = kepala(p, KOSONG) + '<p class="badan">Memuat prakiraan…</p>';
+  $('panel').scrollTop = 0;
   try {
-    const d = await ambil(API + '/' + encodeURIComponent(p.code));
-    if (terpilih === p.code) tampil(judul, d);
+    const d = await prakiraan(p.code);
+    if (terpilih === p.code) tampil(p, d);
   } catch(e) {
-    if (terpilih === p.code) $('isi').innerHTML = judul + `<p class="kini">Prakiraan gagal dimuat (${esc(e.message)}). Klik wilayahnya lagi untuk mencoba ulang.</p>`;
+    if (terpilih === p.code) $('isi').innerHTML = kepala(p, KOSONG) + `<p class="badan">Prakiraan gagal dimuat (${esc(e.message)}). Klik wilayahnya lagi untuk mencoba ulang.</p>`;
   }
 }
 
-const ombak = s => `<span class="ombak" style="background:${WARNA[s.wave_cat] || '#eee'}">${esc(s.wave_cat)}<br>${esc(s.wave_height)} m</span>`;
+const ombak = s => `<span class="ombak" style="background:${WARNA[s.wave_cat] || KOSONG}55">${esc(s.wave_cat)}<br>${esc(s.wave_height)} m</span>`;
 
-function tampil(judul, d){
-  const f = d.forecast || [];
-  if (!f.length) { $('isi').innerHTML = judul + '<p class="kini">Belum ada prakiraan untuk wilayah ini.</p>'; return; }
-  const waktu = s => Date.parse(s.utc_datetime + 'Z');
-  const lewat = f.filter(s => waktu(s) <= Date.now());
-  const k = lewat[lewat.length - 1] || f[0];
+function tampil(p, d){
+  const k = sekarang(d);
+  if (!k) { $('isi').innerHTML = kepala(p, KOSONG) + '<p class="badan">Belum ada prakiraan untuk wilayah ini.</p>'; return; }
   const jam = s => s.local_datetime.slice(11,16);
   const tgl = s => new Date(s.local_datetime.slice(0,10) + 'T00:00').toLocaleDateString('id-ID', {weekday:'long', day:'numeric', month:'long'});
   const usang = Date.parse(d.valid_to.replace(' UTC','Z').replace(' ','T')) < Date.now();
+  const kotak = (label, nilai) => `<div><small>${label}</small>${nilai}</div>`;
 
-  let html = judul + `<div class="kini">
-    <b class="big">${esc(k.weather)}</b>
-    ${tgl(k)}, ${jam(k)} ${esc(d.time_zone)}<br>
-    ${ombak(k)}<br>
-    Angin dari ${esc(k.wind_from)}, ${esc(k.wind_speed)} knot (hembusan ${esc(k.wind_gust)})<br>
-    Arus ke ${esc(k.current_to)}, ${esc(k.current_speed)} knot<br>
-    Suhu ${esc(k.temp_avg)} °C, kelembapan ${esc(k.rh_avg)}%
-    ${usang ? '<br><b>Masa berlaku data ini sudah lewat.</b>' : ''}</div>`;
+  let html = kepala(p, WARNA[k.wave_cat] || KOSONG) + `<div class="badan">
+    <p class="cuaca">${esc(k.weather)}</p>
+    <small>${tgl(k)}, ${jam(k)} ${esc(d.time_zone)}</small>
+    ${usang ? '<b>Masa berlaku data ini sudah lewat.</b>' : ''}
+    <div class="kisi">
+      ${kotak('Gelombang', `${esc(k.wave_cat)}, ${esc(k.wave_height)} m`)}
+      ${kotak('Angin dari ' + esc(k.wind_from), `${esc(k.wind_speed)} knot (hembusan ${esc(k.wind_gust)})`)}
+      ${kotak('Arus ke ' + esc(k.current_to), `${esc(k.current_speed)} knot`)}
+      ${kotak('Suhu dan kelembapan', `${esc(k.temp_avg)} °C, ${esc(k.rh_avg)}%`)}
+    </div>`;
 
   let hari = '';
-  for (const s of f) {
+  d.forecast.forEach((s, i) => {
     if (tgl(s) !== hari) { hari = tgl(s); html += `<p class="hari">${hari}</p>`; }
-    html += `<div class="slot"><span>${jam(s)}</span><span>${esc(s.weather)}<small>${esc(s.wind_from)} ${esc(s.wind_speed)} knot</small></span>${ombak(s)}</div>`;
-  }
-  $('isi').innerHTML = html + `<small>Diterbitkan ${esc(d.issued)}. Sumber: BMKG.</small>`;
+    html += `<div class="slot" style="animation-delay:${Math.min(i,10) * 40}ms"><span>${jam(s)}</span><span>${esc(s.weather)}<small>${esc(s.wind_from)} ${esc(s.wind_speed)} knot</small></span>${ombak(s)}</div>`;
+  });
+  $('isi').innerHTML = html + `<small>Diterbitkan ${esc(d.issued)}. Sumber: BMKG.</small></div>`;
 }
 
 function gambarHasil(){
@@ -155,7 +234,7 @@ $('q').onkeydown = e => {
   }
 };
 $('hasil').onclick = e => { const b = e.target.closest('button'); if (b) pilih(cocok[b.dataset.i]); };
-$('tutup').onclick = () => { $('panel').hidden = true; terpilih = null; if (aktif) aktif.setStyle(BIASA); };
+$('tutup').onclick = () => { document.body.classList.remove('buka'); terpilih = null; if (aktif) warnai(aktif); };
 map.on('click', () => $('hasil').innerHTML = '');
 </script>
 </body>
