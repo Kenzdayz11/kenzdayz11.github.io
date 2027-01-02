@@ -90,7 +90,7 @@ $('legend').innerHTML = '<b>Gelombang (m)</b><br>' + Object.entries(COLORS)
   `<i style="background:${NODATA}"></i>Tidak ada data`;
 
 const map = L.map('map').setView([-8.2,110.4],9);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap | Data: BMKG'}).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
 
 const ms = f => Date.parse(f.utc_datetime + 'Z');
 const fmt = t => new Date(t).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) + ' WIB';
