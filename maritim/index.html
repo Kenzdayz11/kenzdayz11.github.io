@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cuaca Maritim DIY</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--ink:#0b2a3f;--paper:#fff;--mute:#5a7183;--line:#d5e0e8}
+*{box-sizing:border-box}
+html,body,#map{height:100%;margin:0}
+body{font:15px Barlow,system-ui,sans-serif;color:var(--ink)}
+.panel{position:fixed;z-index:1000;background:var(--paper);box-shadow:0 2px 12px #0b2a3f33}
+#head{top:10px;left:54px;right:10px;max-width:360px;padding:10px 14px;border-radius:8px}
+h1{font-size:18px;margin:0}
+#time{color:var(--mute)}
+input[type=range]{width:100%;accent-color:var(--ink)}
+#legend{right:10px;bottom:24px;padding:8px 12px;border-radius:8px;font-size:12px}
+#legend i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
+#sheet{left:0;right:0;bottom:0;margin:auto;max-width:760px;max-height:72%;overflow:auto;border-radius:16px 16px 0 0;padding:12px 16px calc(14px + env(safe-area-inset-bottom));transform:translateY(110%);transition:transform .3s;z-index:1100}
+#sheet.open{transform:none}
+@media(prefers-reduced-motion:reduce){#sheet{transition:none}}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+h2{margin:0;font-size:20px}
+button{font:inherit;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:6px;padding:5px 11px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:#fff}
+#now{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin:10px 0}
+#now div{border-top:2px solid var(--line);padding-top:4px}
+#now small{display:block;color:var(--mute)}
+#now b{font-size:17px}
+#tabs{display:flex;gap:6px;flex-wrap:wrap}
+.chart{position:relative;height:210px;margin-top:8px}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="head" class="panel">
+  <h1>Cuaca Maritim DIY</h1>
+  <div id="time" role="status">Memuat data…</div>
+  <input id="slider" type="range" min="0" max="0" value="0" aria-label="Waktu prakiraan">
+</div>
+<div id="legend" class="panel"></div>
+<section id="sheet" class="panel" aria-label="Detail prakiraan">
+  <div class="row"><h2 id="name"></h2><button id="close">Tutup</button></div>
+  <div id="now"></div>
+  <div id="tabs"></div>
+  <div class="chart"><canvas id="cv"></canvas></div>
+  <small id="meta"></small>
+</section>
+<script>
+const GEOJSON = '/maritim/data-api/perairan-diy.geojson';
+const API = code => `https://www.bmkg.go.id/publik/maritim/${code}`; // ganti ke proxy jika kena CORS
+const COLORS = {'Tenang':'#3b82f6','Rendah':'#22a559','Sedang':'#f2c200','Tinggi':'#f57c00','Sangat Tinggi':'#e02424','Ekstrem':'#8b1010','Sangat Ekstrem':'#7b1fa2'};
+const RANGE = ['0,1–0,5','0,5–1,25','1,25–2,5','2,5–4','4–6','6–9','> 9'];
+const NODATA = '#8a9aa8';
+const $ = id => document.getElementById(id);
+const data = {}, layers = {};
+let times = [], ti = 0, selected = null, metric = 0, chart;
+
+$('legend').innerHTML = '<b>Gelombang (m)</b><br>' + Object.entries(COLORS)
+  .map(([k,c],i)=>`<i style="background:${c}"></i>${k} ${RANGE[i]}<br>`).join('') +
+  `<i style="background:${NODATA}"></i>Tidak ada data`;
+
+const map = L.map('map').setView([-8.2,110.4],9);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap | Data: BMKG'}).addTo(map);
+
+const ms = f => Date.parse(f.utc_datetime + 'Z');
+const fmt = t => new Date(t).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) + ' WIB';
+const at = code => data[code]?.forecast.find(f => ms(f) === times[ti]);
+
+const METRICS = [
+  ['Gelombang', f => [{type:'bar',label:'Tinggi (m)',data:f.map(x=>x.wave_height),backgroundColor:f.map(x=>COLORS[x.wave_cat]||NODATA)}]],
+  ['Angin', f => [line('Kecepatan (knot)',f,'wind_speed','#0b2a3f'),line('Hembusan (knot)',f,'wind_gust','#f57c00')]],
+  ['Arus', f => [line('Kecepatan arus (knot)',f,'current_speed','#0e8a8a')]],
+  ['Suhu', f => [line('Suhu (°C)',f,'temp_avg','#e02424')]],
+  ['Kelembapan', f => [line('RH (%)',f,'rh_avg','#3b82f6')]]
+];
+function line(label,f,key,color){return {type:'line',label,data:f.map(x=>x[key]),borderColor:color,backgroundColor:color,tension:.3}}
+
+METRICS.forEach(([n],i)=>{
+  const b = document.createElement('button');
+  b.textContent = n;
+  b.onclick = () => { metric = i; drawSheet(); };
+  $('tabs').append(b);
+});
+
+function refresh(){
+  $('time').textContent = fmt(times[ti]) + (times.at(-1) < Date.now() ? ' (data lama)' : '');
+  $('slider').value = ti;
+  for (const [code,l] of Object.entries(layers)){
+    const f = at(code), c = COLORS[f?.wave_cat] || NODATA;
+    l.setStyle({color:c,fillColor:c,fillOpacity:code===selected?.75:.5,weight:code===selected?4:2});
+    l.setTooltipContent(`<b>${l.feature.properties.name}</b><br>${f ? `${f.wave_cat}, ${f.wave_height} m` : 'Tidak ada data'}`);
+  }
+  if (selected) drawSheet();
+}
+
+function drawSheet(){
+  const d = data[selected], f = at(selected);
+  $('name').textContent = layers[selected].feature.properties.name;
+  [...$('tabs').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===metric));
+  chart?.destroy(); chart = null;
+  if (!d){ $('now').textContent = 'Data BMKG untuk wilayah ini gagal dimuat atau tidak tersedia.'; $('meta').textContent=''; return; }
+  $('now').innerHTML = f ? [
+    ['Cuaca',f.weather],['Gelombang',`${f.wave_height} m (${f.wave_cat})`],
+    ['Angin dari',`${f.wind_from}, ${f.wind_speed} knot`],['Arus ke',`${f.current_to}, ${f.current_speed} knot`],
+    ['Suhu',`${f.temp_avg} °C`],['Kelembapan',`${f.rh_avg}%`]
+  ].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('') : 'Tidak ada data pada jam ini.';
+  $('meta').textContent = `Diterbitkan ${d.issued}. Klik grafik untuk mengganti jam di peta.`;
+  chart = new Chart($('cv'),{
+    data:{labels:d.forecast.map(x=>fmt(ms(x)).replace(' WIB','')),datasets:METRICS[metric][1](d.forecast)},
+    options:{maintainAspectRatio:false,animation:false,interaction:{mode:'index',intersect:false},
+      scales:{x:{ticks:{maxTicksLimit:6,maxRotation:0}},y:{beginAtZero:metric<3}},
+      onClick:(e,els)=>{ if(!els.length) return; const i = times.indexOf(ms(d.forecast[els[0].index])); if(i>=0){ti=i;refresh();} }}
+  });
+}
+
+function closeSheet(){ selected = null; $('sheet').classList.remove('open'); $('legend').hidden = false; refresh(); }
+$('close').onclick = closeSheet;
+addEventListener('keydown',e=>{ if(e.key==='Escape' && selected) closeSheet(); });
+$('slider').oninput = e => { ti = +e.target.value; refresh(); };
+
+async function getJSON(url){
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+async function load(){
+  const geo = await getJSON(GEOJSON);
+  L.geoJSON(geo,{onEachFeature:(ft,l)=>{
+    const code = ft.properties.code;
+    layers[code] = l;
+    l.bindTooltip('',{sticky:true});
+    l.on('click',()=>{ if(!times.length) return; selected = code; $('sheet').classList.add('open'); $('legend').hidden = true; refresh(); });
+  }}).addTo(map);
+  const coast = Object.entries(layers).filter(([c])=>c.startsWith('P.')).map(([,l])=>l);
+  map.fitBounds(L.featureGroup(coast.length ? coast : Object.values(layers)).getBounds(),{padding:[30,30]});
+
+  await Promise.allSettled(Object.keys(layers).map(async c => data[c] = await getJSON(API(c))));
+  times = [...new Set(Object.values(data).flatMap(d=>d.forecast.map(ms)))].sort((a,b)=>a-b);
+  if (!times.length) throw new Error('API BMKG tidak bisa diakses (cek CORS di console)');
+  ti = Math.max(0, times.findLastIndex(t => t <= Date.now()));
+  $('slider').max = times.length - 1;
+  refresh();
+}
+load().catch(e => $('time').textContent = 'Gagal memuat: ' + e.message);
+</script>
+</body>
+</html>
