@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Cuaca Maritim DIY</title>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700&display=swap" rel="stylesheet">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
@@ -12,7 +11,7 @@
 :root{--ink:#0b2a3f;--paper:#fff;--mute:#5a7183;--line:#d5e0e8}
 *{box-sizing:border-box}
 html,body,#map{height:100%;margin:0}
-body{font:15px Barlow,system-ui,sans-serif;color:var(--ink)}
+body{font:15px 'Segoe UI',system-ui,sans-serif;color:var(--ink)}
 .panel{position:fixed;z-index:1000;background:var(--paper);box-shadow:0 2px 12px #0b2a3f33}
 #head{top:10px;left:54px;right:10px;max-width:360px;padding:10px 14px;border-radius:8px}
 h1{font-size:18px;margin:0}
@@ -33,6 +32,26 @@ button[aria-pressed=true]{background:var(--ink);color:#fff}
 #now b{font-size:17px}
 #tabs{display:flex;gap:6px;flex-wrap:wrap}
 .chart{position:relative;height:210px;margin-top:8px}
+dialog{border:0;border-radius:12px;padding:12px;width:min(94vw,900px);max-height:92vh;color:var(--ink)}
+dialog::backdrop{background:#0b2a3fb3}
+dialog img{display:block;max-width:100%;max-height:75vh;margin:10px auto 0}
+@media(max-width:600px){
+body{font-size:13px}
+#head{left:50px;right:8px;top:8px;padding:6px 10px}
+h1{font-size:15px}
+#head input{margin:2px 0 0}
+#legend{font-size:10px;padding:6px 8px;right:6px}
+#legend i{width:9px;height:9px}
+#sheet{max-height:52%;padding:8px 10px calc(8px + env(safe-area-inset-bottom));border-radius:12px 12px 0 0}
+h2{font-size:15px}
+button{padding:3px 8px;font-size:12px}
+#now{grid-template-columns:repeat(3,1fr);gap:4px 6px;margin:6px 0}
+#now b{font-size:13px}
+#now small{font-size:11px}
+#tabs{flex-wrap:nowrap;overflow-x:auto}
+.chart{height:130px;margin-top:4px}
+#meta{font-size:11px}
+}
 </style>
 </head>
 <body>
@@ -44,13 +63,19 @@ button[aria-pressed=true]{background:var(--ink);color:#fff}
 </div>
 <div id="legend" class="panel"></div>
 <section id="sheet" class="panel" aria-label="Detail prakiraan">
-  <div class="row"><h2 id="name"></h2><button id="close">Tutup</button></div>
+  <div class="row"><h2 id="name"></h2><span class="row"><button id="openImg">Peta gambar</button><button id="close">Tutup</button></span></div>
   <div id="now"></div>
   <div id="tabs"></div>
   <div class="chart"><canvas id="cv"></canvas></div>
   <small id="meta"></small>
 </section>
+<dialog id="modal" aria-label="Peta peringatan gelombang">
+  <div class="row"><b>Peringatan gelombang DIY</b><button id="closeImg">Tutup</button></div>
+  <div id="imgMsg" role="status"></div>
+  <img id="img" alt="Peta peringatan gelombang DIY dari BMKG">
+</dialog>
 <script>
+const IMG = 'https://maritim.bmkg.go.id/render-static/w3g/wavewarning/wave_warning_diy.gif';
 const GEOJSON = '/maritim/data-api/perairan-diy.geojson';
 const API = code => `https://www.bmkg.go.id/publik/maritim/${code}`; // ganti ke proxy jika kena CORS
 const COLORS = {'Tenang':'#3b82f6','Rendah':'#22a559','Sedang':'#f2c200','Tinggi':'#f57c00','Sangat Tinggi':'#e02424','Ekstrem':'#8b1010','Sangat Ekstrem':'#7b1fa2'};
@@ -120,7 +145,17 @@ function drawSheet(){
 
 function closeSheet(){ selected = null; $('sheet').classList.remove('open'); $('legend').hidden = false; refresh(); }
 $('close').onclick = closeSheet;
-addEventListener('keydown',e=>{ if(e.key==='Escape' && selected) closeSheet(); });
+$('openImg').onclick = () => {
+  $('imgMsg').textContent = 'Memuat gambar…';
+  $('img').hidden = false;
+  $('img').src = IMG + '?t=' + Math.floor(Date.now() / 36e5); // segarkan tiap jam
+  $('modal').showModal();
+};
+$('img').onload = () => $('imgMsg').textContent = '';
+$('img').onerror = () => { $('img').hidden = true; $('imgMsg').textContent = 'Gambar gagal dimuat. Coba lagi nanti.'; };
+$('closeImg').onclick = () => $('modal').close();
+$('modal').onclick = e => { if (e.target === $('modal')) $('modal').close(); };
+addEventListener('keydown',e=>{ if(e.key==='Escape' && selected && !$('modal').open) closeSheet(); });
 $('slider').oninput = e => { ti = +e.target.value; refresh(); };
 
 async function getJSON(url){
